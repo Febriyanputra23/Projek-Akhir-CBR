@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pakar Diagnosis Penyakit Jantung (CBR Cosine Similarity)</title>
+    <style>
+        /* CSS Dasar & Bersih */
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #f4f7f6;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #0275d8;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        p.subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-preset {
+            background-color: #f0ad4e;
+            color: white;
+        }
+
+        .btn-preset:hover {
+            background-color: #ec971f;
+        }
+
+        .btn-reset {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background-color: #5a6268;
+        }
+
+        .btn-calculate {
+            background-color: #0275d8;
+            color: white;
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            margin-top: 15px;
+        }
+
+        .btn-calculate:hover {
+            background-color: #025aa5;
+        }
+
+        /* Grid Checklist Gejala */
+        .symptoms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 10px;
+            max-height: 350px;
+            overflow-y: auto;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background-color: #fafafa;
+        }
+
+        .symptom-item {
+            display: flex;
+            align-items: center;
+            background-color: white;
+            padding: 8px 12px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .symptom-item input {
+            margin-right: 10px;
+            transform: scale(1.2);
+            cursor: pointer;
+        }
+
+        .symptom-code {
+            font-weight: bold;
+            color: #0275d8;
+            margin-right: 5px;
+        }
+
+        /* Box Hasil Diagnosis Utama */
+        .result-box {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #e8f4f8;
+            border-left: 5px solid #0275d8;
+            border-radius: 4px;
+        }
+
+        .result-title {
+            font-size: 18px;
+            color: #0275d8;
+            margin-bottom: 10px;
+        }
+
+        .main-diagnosis {
+            font-size: 22px;
+            font-weight: bold;
+            color: #d9534f;
+            margin: 10px 0;
+        }
+
+        /* Penjabaran Langkah Matematika */
+        .calc-step {
+            margin-top: 20px;
+            background-color: white;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+        }
+
+        .calc-step h3 {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+
+        .calc-detail {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            overflow-x: auto;
+        }
+
+        /* Tabel Hasil Akhir */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #0275d8;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        tr.winner {
+            background-color: #dff0d8;
+            font-weight: bold;
+        }
+
+        .badge-winner {
+            background-color: #5cb85c;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Sistem Pakar Diagnosis Penyakit Jantung</h1>
+            <p class="subtitle">Metode Case-Based Reasoning (CBR) & Cosine Similarity</p>
+        </header>
+
+        <!-- Tombol Preset Akses Cepat -->
+        <div class="button-group">
+            <button class="btn-preset" onclick="loadPresetHandwritten()">📝 Muat Kasus Catatan Tangan</button>
+            <button class="btn-reset" onclick="resetForm()">🔄 Reset Gejala</button>
+        </div>
+
+        <!-- Checkbox Gejala G001 - G019 -->
+        <h3>Pilih Gejala Pasien (Kasus Baru / K):</h3>
+        <div class="symptoms-grid" id="symptoms-list">
+            <!-- Render oleh JavaScript -->
+        </div>
+
+        <button class="btn-calculate" onclick="calculateCosineSimilarity()">🧮 Hitung Diagnosis (Cosine Similarity)</button>
+
+        <!-- Output Hasil Diagnosis -->
+        <div id="result-box" class="result-box">
+            <div class="result-title">📌 Hasil Kesimpulan Diagnosis Utama:</div>
+            <div id="main-diagnosis-text" class="main-diagnosis">-</div>
+            <p id="main-diagnosis-desc" style="font-size: 14px; color: #555;"></p>
+
+            <!-- 1. Vektor Kasus Baru K -->
+            <div class="calc-step">
+                <h3>1.) Panjang Vektor Kasus Baru (|K|)</h3>
+                <div id="vector-k-result" class="calc-detail"></div>
+            </div>
+
+            <!-- 2. Dot Product (K . P) -->
+            <div class="calc-step">
+                <h3>2.) Perkalian Dot Product (K · P)</h3>
+                <div id="dot-product-result" class="calc-detail"></div>
+            </div>
+
+            <!-- 3. Panjang Vektor Penyakit (|P|) -->
+            <div class="calc-step">
+                <h3>3.) Panjang Vektor Setiap Penyakit (|P|)</h3>
+                <div id="vector-p-result" class="calc-detail"></div>
+            </div>
+
+            <!-- 4. Perhitungan Cosine Similarity -->
+            <div class="calc-step">
+                <h3>4.) Perhitungan Cosine Similarity: Cosine(K, P) = (K · P) / (|K| × |P|)</h3>
+                <div id="cosine-calculation-result" class="calc-detail"></div>
+            </div>
+
+            <!-- 5. Tabel Hasil dan Peringkat -->
+            <div class="calc-step">
+                <h3>5.) Tabel Hasil Akhir dan Peringkat Kemiripan</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Peringkat</th>
+                            <th>Kode</th>
+                            <th>Nama Penyakit Jantung</th>
+                            <th>Nilai Similarity</th>
+                            <th>Persentase</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ranking-table-body">
+                        <!-- Render oleh JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Master Gejala (G001 - G019)
+        const SYMPTOMS = [
+            { id: 'G001', name: 'Nyeri dada mendadak' },
+            { id: 'G002', name: 'Nyeri dada menjalar ke leher/lengan' },
+            { id: 'G003', name: 'Nyeri dada terasa seperti tertindih' },
+            { id: 'G004', name: 'Sesak napas saat beraktivitas' },
+            { id: 'G005', name: 'Sesak napas saat berbaring' },
+            { id: 'G006', name: 'Mudah lelah dan lemas' },
+            { id: 'G007', name: 'Jantung berdebar-debar (Palpitasi)' },
+            { id: 'G008', name: 'Pusing / Pusing seperti berputar' },
+            { id: 'G009', name: 'Kaki / Pergelangan kaki membengkak' },
+            { id: 'G010', name: 'Pingsan / Hampir pingsan (Syncope)' },
+            { id: 'G011', name: 'Keringat dingin berlebihan' },
+            { id: 'G012', name: 'Mual atau muntah' },
+            { id: 'G013', name: 'Batuk terus menerus' },
+            { id: 'G014', name: 'Bibir / Ujung jari kebiruan (Sianosis)' },
+            { id: 'G015', name: 'Detak jantung terlalu cepat/lambat' },
+            { id: 'G016', name: 'Nyeri bertambah saat bernapas dalam' },
+            { id: 'G017', name: 'Perut terasa kembung/membesar' },
+            { id: 'G018', name: 'Nafsu makan menurun' },
+            { id: 'G019', name: 'Demam ringan berulang' }
+        ];
+
+        // Data Basis Kasus Penyakit & Bobot Gejala
+        const DISEASES = [
+            {
+                code: 'P001',
+                name: 'Gagal Jantung (Heart Failure)',
+                weights: { G001: 5, G007: 5, G008: 5, G009: 3, G012: 1, G013: 1, G017: 5, G018: 5, G019: 1 }
+            },
+            {
+                code: 'P002',
+                name: 'Heart Valve Disease (Penyakit Katup Jantung)',
+                weights: { G002: 5, G003: 3, G006: 5, G008: 5, G009: 5, G013: 1, G014: 3, G016: 3, G018: 5 }
+            },
+            {
+                code: 'P003',
+                name: 'Aritmia (Arrhythmia)',
+                weights: { G001: 5, G006: 5, G013: 1, G018: 5 }
+            },
+            {
+                code: 'P004',
+                name: 'Perikarditis (Pericarditis)',
+                weights: { G001: 5, G004: 5, G006: 5, G007: 5, G009: 5, G010: 5, G012: 3, G013: 1, G017: 5, G019: 5 }
+            },
+            {
+                code: 'P005',
+                name: 'Penyakit Jantung Koroner (CAD)',
+                weights: { G001: 5, G004: 5, G006: 5, G008: 5, G016: 3 }
+            }
+        ];
+
+        // Jalankan saat halaman web dibuka
+        window.onload = function() {
+            renderSymptoms();
+            // Otomatis muat kasus catatan tangan pertama kali
+            loadPresetHandwritten();
+        };
+
+        // Render Checkbox Gejala
+        function renderSymptoms() {
+            const container = document.getElementById('symptoms-list');
+            container.innerHTML = '';
+
+            SYMPTOMS.forEach(s => {
+                const label = document.createElement('label');
+                label.className = 'symptom-item';
+                label.innerHTML = `
+                    <input type="checkbox" value="${s.id}" id="chk_${s.id}">
+                    <span class="symptom-code">${s.id}</span> - ${s.name}
+                `;
+                container.appendChild(label);
+            });
+        }
+
+        // Muat Gejala Sesuai Catatan Tangan (G006, G008, G009, G016, G018)
+        function loadPresetHandwritten() {
+            resetForm();
+            const targetSymptoms = ['G006', 'G008', 'G009', 'G016', 'G018'];
+            targetSymptoms.forEach(id => {
+                const chk = document.getElementById(`chk_${id}`);
+                if (chk) chk.checked = true;
+            });
+            calculateCosineSimilarity();
+        }
+
+        // Reset Semua Pilihan Gejala
+        function resetForm() {
+            SYMPTOMS.forEach(s => {
+                const chk = document.getElementById(`chk_${s.id}`);
+                if (chk) chk.checked = false;
+            });
+            document.getElementById('result-box').style.display = 'none';
+        }
+
+        // Fungsi Utama Perhitungan Cosine Similarity
+        function calculateCosineSimilarity() {
+            // 1. Ambil Input Pasien Baru (K)
+            const selectedSymptoms = [];
+            SYMPTOMS.forEach(s => {
+                const chk = document.getElementById(`chk_${s.id}`);
+                if (chk && chk.checked) {
+                    selectedSymptoms.push(s.id);
+                }
+            });
+
+            if (selectedSymptoms.length === 0) {
+                alert("Silakan pilih minimal 1 gejala terlebih dahulu!");
+                return;
+            }
+
+            // 2. Hitung Panjang Vektor K (|K|)
+            const vectorK = Math.sqrt(selectedSymptoms.length);
+
+            // Tampilkan Detail |K|
+            document.getElementById('vector-k-result').innerHTML = `
+                Gejala Pasien Aktif (${selectedSymptoms.length}): [${selectedSymptoms.join(', ')}]<br>
+                |K| = √(${selectedSymptoms.map(() => '1²').join(' + ')})<br>
+                |K| = √${selectedSymptoms.length} ≈ <strong>${vectorK.toFixed(4)}</strong>
+            `;
+
+            // 3. Hitung Dot Product dan Cosine Similarity untuk Setiap Penyakit
+            let dotProductHTML = '';
+            let vectorPHTML = '';
+            let cosineCalcHTML = '';
+            let results = [];
+
+            DISEASES.forEach(p => {
+                // A. Hitung Dot Product (K . P)
+                let dotSum = 0;
+                let dotTerms = [];
+
+                for (let gid in p.weights) {
+                    const weight = p.weights[gid];
+                    if (selectedSymptoms.includes(gid)) {
+                        dotSum += 1 * weight;
+                        dotTerms.push(`(1 × ${weight})`);
+                    }
+                }
+
+                const dotTermsStr = dotTerms.length > 0 ? dotTerms.join(' + ') : '0';
+                dotProductHTML += `<strong>${p.code} (${p.name}):</strong><br>`;
+                dotProductHTML += `K · ${p.code} = ${dotTermsStr} = <strong>${dotSum}</strong><br><br>`;
+
+                // B. Hitung Panjang Vektor Penyakit (|P|)
+                let sumSq = 0;
+                let sqTerms = [];
+                for (let gid in p.weights) {
+                    const weight = p.weights[gid];
+                    sumSq += weight * weight;
+                    sqTerms.push(`${weight}²`);
+                }
+                const vectorP = Math.sqrt(sumSq);
+                vectorPHTML += `|${p.code}| = √(${sqTerms.join(' + ')}) = √${sumSq} ≈ <strong>${vectorP.toFixed(4)}</strong><br>`;
+
+                // C. Hitung Cosine Similarity
+                const denominator = vectorK * vectorP;
+                const similarity = denominator > 0 ? (dotSum / denominator) : 0;
+                const percentage = similarity * 100;
+
+                cosineCalcHTML += `<strong>${p.code}:</strong> ${dotSum} / (${vectorK.toFixed(4)} × ${vectorP.toFixed(4)}) = ${dotSum} / ${denominator.toFixed(4)} = <strong>${similarity.toFixed(4)}</strong> (${percentage.toFixed(2)}%)<br>`;
+
+                // Simpan hasil ke array
+                results.push({
+                    code: p.code,
+                    name: p.name,
+                    similarity: similarity,
+                    percentage: percentage
+                });
+            });
+
+            // Tampilkan Detail Langkah Perhitungan
+            document.getElementById('dot-product-result').innerHTML = dotProductHTML;
+            document.getElementById('vector-p-result').innerHTML = vectorPHTML;
+            document.getElementById('cosine-calculation-result').innerHTML = cosineCalcHTML;
+
+            // 4. Urutkan Hasil Berdasarkan Similarity Tertinggi
+            results.sort((a, b) => b.similarity - a.similarity);
+
+            // 5. Render Tabel Hasil Akhir dan Peringkat
+            const tableBody = document.getElementById('ranking-table-body');
+            tableBody.innerHTML = '';
+
+            results.forEach((res, index) => {
+                const tr = document.createElement('tr');
+                if (index === 0) tr.className = 'winner';
+
+                tr.innerHTML = `
+                    <td>${index + 1} ${index === 0 ? '<span class="badge-winner">Tertinggi</span>' : ''}</td>
+                    <td><strong>${res.code}</strong></td>
+                    <td>${res.name}</td>
+                    <td>${res.similarity.toFixed(4)}</td>
+                    <td><strong>${res.percentage.toFixed(2)}%</strong></td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            // 6. Ringkasan Diagnosis Utama
+            const topResult = results[0];
+            document.getElementById('main-diagnosis-text').innerText = `${topResult.code} - ${topResult.name}`;
+            document.getElementById('main-diagnosis-desc').innerText = `Berdasarkan kalkulasi Cosine Similarity, pasien memiliki tingkat kemiripan tertinggi sebesar ${topResult.percentage.toFixed(2)}% (${topResult.similarity.toFixed(4)}) dengan basis kasus penyakit ini.`;
+
+            // Tampilkan Box Hasil
+            document.getElementById('result-box').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
